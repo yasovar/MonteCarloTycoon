@@ -24,4 +24,27 @@ struct PricePath: Identifiable, Sendable {
     }
 
     var isProfitable: Bool { totalReturn > 0 }
+
+    var highPrice: Double { prices.max() ?? 0 }
+    var lowPrice: Double { prices.min() ?? 0 }
+
+    var bestDayReturn: Double {
+        guard prices.count > 1 else { return 0 }
+        var best = -Double.greatestFiniteMagnitude
+        for i in 1..<prices.count {
+            let r = (prices[i] - prices[i-1]) / prices[i-1]
+            if r > best { best = r }
+        }
+        return best
+    }
+
+    var worstDayReturn: Double {
+        guard prices.count > 1 else { return 0 }
+        var worst = Double.greatestFiniteMagnitude
+        for i in 1..<prices.count {
+            let r = (prices[i] - prices[i-1]) / prices[i-1]
+            if r < worst { worst = r }
+        }
+        return worst
+    }
 }

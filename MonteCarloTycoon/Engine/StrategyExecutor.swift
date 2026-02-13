@@ -34,12 +34,16 @@ struct StrategyExecutor: Sendable {
         var portfolioValues: [Double] = []
         var peakValue = initialCash
         var maxDD = 0.0
+        var priceHigh = path.prices[0]
 
         // Simple moving average buffer
         let maWindow = 20
 
         for (day, price) in path.prices.enumerated() {
             let currentValue = cash + shares * price
+
+            // Track price high
+            if price > priceHigh { priceHigh = price }
 
             // Track drawdown
             if currentValue > peakValue { peakValue = currentValue }
@@ -53,7 +57,10 @@ struct StrategyExecutor: Sendable {
                     day: day,
                     price: price,
                     prices: path.prices,
-                    maWindow: maWindow
+                    maWindow: maWindow,
+                    priceHigh: priceHigh,
+                    portfolioPeakValue: peakValue,
+                    currentPortfolioValue: currentValue
                 )
 
                 if triggered {
@@ -89,7 +96,10 @@ struct StrategyExecutor: Sendable {
         day: Int,
         price: Double,
         prices: [Double],
-        maWindow: Int
+        maWindow: Int,
+        priceHigh: Double,
+        portfolioPeakValue: Double,
+        currentPortfolioValue: Double
     ) -> Bool {
         switch condition {
         case .dayEquals(let targetDay):
@@ -122,6 +132,44 @@ struct StrategyExecutor: Sendable {
             let ma = calculateMA(prices: prices, endDay: day, window: maWindow)
             let prevMA = calculateMA(prices: prices, endDay: day - 1, window: maWindow)
             return prices[day - 1] >= prevMA && price < ma
+
+        case .trailingStopPercent(let threshold):
+            guard day > 0, priceHigh > 0 else { return false }
+            let dropFromPeak = (priceHigh - price) / priceHigh
+            return dropFromPeak >= threshold
+
+        case .portfolioDropPercent(let threshold):
+            guard day > 0, portfolioPeakValue > 0 else { return false }
+            let portfolioDrop = (portfolioPeakValue - currentPortfolioValue) / portfolioPeakValue
+            return portfolioDrop >= threshold
+
+        case .consecutiveDropDays(let requiredDays):
+            guard day >= requiredDays else { return false }
+            for i in 0..<requiredDays {
+                let checkDay = day - i
+                guard checkDay > 0, prices[checkDay] < prices[checkDay - 1] else {
+                    return false
+                }
+            }
+            return true
+
+        case .volatilitySpike:
+            // Compare recent 5-day avg absolute return to overall avg
+            guard day >= 20 else { return false }
+            var totalAbsReturn = 0.0
+            for i in 1...day {
+                totalAbsReturn += abs(prices[i] - prices[i - 1]) / prices[i - 1]
+            }
+            let avgAbsReturn = totalAbsReturn / Double(day)
+
+            var recentAbsReturn = 0.0
+            let lookback = min(5, day)
+            for i in (day - lookback + 1)...day {
+                recentAbsReturn += abs(prices[i] - prices[i - 1]) / prices[i - 1]
+            }
+            let avgRecentReturn = recentAbsReturn / Double(lookback)
+
+            return avgRecentReturn >= avgAbsReturn * 2.0
         }
     }
 

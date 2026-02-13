@@ -5,14 +5,33 @@ struct SimulationHUD: View {
     let pathResults: [PathResult]
     let currentStep: Int
 
-    private var profitableCount: Int {
-        guard currentStep > 0 else { return 0 }
-        return pathResults.filter(\.isProfitable).count
+    // Compute profitability at current reveal day (not final)
+    private var profitableAtCurrentStep: Int {
+        guard currentStep > 0, !pathResults.isEmpty else { return 0 }
+        let dayIndex = min(currentStep, (pathResults.first?.portfolioValues.count ?? 1) - 1)
+        return pathResults.filter { result in
+            guard dayIndex < result.portfolioValues.count else { return false }
+            return result.portfolioValues[dayIndex] > 10_000
+        }.count
     }
 
-    private var winRate: Double {
-        guard !pathResults.isEmpty else { return 0 }
-        return Double(profitableCount) / Double(pathResults.count)
+    private var winRateAtCurrentStep: Double {
+        guard !pathResults.isEmpty, currentStep > 0 else { return 0 }
+        return Double(profitableAtCurrentStep) / Double(pathResults.count)
+    }
+
+    private var avgReturnAtCurrentStep: Double {
+        guard currentStep > 0, !pathResults.isEmpty else { return 0 }
+        let dayIndex = min(currentStep, (pathResults.first?.portfolioValues.count ?? 1) - 1)
+        var total = 0.0
+        var count = 0
+        for result in pathResults {
+            guard dayIndex < result.portfolioValues.count else { continue }
+            total += (result.portfolioValues[dayIndex] - 10_000) / 10_000
+            count += 1
+        }
+        guard count > 0 else { return 0 }
+        return total / Double(count)
     }
 
     var body: some View {
@@ -24,21 +43,21 @@ struct SimulationHUD: View {
             )
 
             hudItem(
-                title: "PATHS",
-                value: "\(pathResults.count)",
-                icon: "chart.line.text.clipboard"
-            )
-
-            hudItem(
                 title: "WIN RATE",
-                value: String(format: "%.0f%%", winRate * 100),
+                value: String(format: "%.0f%%", winRateAtCurrentStep * 100),
                 icon: "percent"
             )
 
             hudItem(
-                title: "GREEN",
-                value: "\(profitableCount)",
+                title: "PROFITABLE",
+                value: "\(profitableAtCurrentStep)/\(pathResults.count)",
                 icon: "arrow.up.right"
+            )
+
+            hudItem(
+                title: "AVG RETURN",
+                value: String(format: "%+.1f%%", avgReturnAtCurrentStep * 100),
+                icon: "chart.bar"
             )
         }
         .padding(.horizontal, 16)
@@ -52,8 +71,10 @@ struct SimulationHUD: View {
                 .font(.caption2)
                 .foregroundStyle(.secondary)
             Text(value)
-                .font(.system(.title3, design: .monospaced, weight: .bold))
+                .font(.system(.callout, design: .monospaced, weight: .bold))
                 .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             Text(title)
                 .font(.system(size: 9, weight: .medium))
                 .foregroundStyle(.secondary)

@@ -2,6 +2,7 @@ import Foundation
 
 struct GameResult: Hashable, Sendable {
     let levelId: String
+    let level: LevelDefinition
     let score: SimulationScore
     let pathResults: [PathResult]
     let strategy: StrategyDefinition

@@ -36,8 +36,12 @@ final class GameSession: ObservableObject {
         pathResults = generatedPaths.map { executor.execute(on: $0) }
 
         // Animate reveal
+        let milestones: Set<Int> = [totalSteps / 4, totalSteps / 2, totalSteps * 3 / 4]
         for step in 1...totalSteps {
             currentRevealStep = step
+            if milestones.contains(step) {
+                HapticsManager.shared.lightImpact()
+            }
             try? await Task.sleep(for: .milliseconds(8)) // ~120fps target, display link will throttle
         }
 
@@ -50,6 +54,7 @@ final class GameSession: ObservableObject {
 
         result = GameResult(
             levelId: level.id,
+            level: level,
             score: score,
             pathResults: pathResults,
             strategy: strategy,

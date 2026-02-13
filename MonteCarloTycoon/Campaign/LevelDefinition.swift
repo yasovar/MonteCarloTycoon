@@ -12,6 +12,7 @@ struct LevelDefinition: Identifiable, Codable, Hashable, Sendable {
     let passingScore: Double
     let isPremium: Bool
     let hint: String
+    let isTutorial: Bool
 
     var scenario: MarketScenario {
         switch scenarioName {
@@ -20,6 +21,19 @@ struct LevelDefinition: Identifiable, Codable, Hashable, Sendable {
         case "crashRecovery": .crashRecovery
         case "calmWaters": .calmWaters
         case "sideways": .sideways
+        case "bearMarket": .bearMarket
+        case "doubleDip": .doubleDip
+        case "bubbleBurst": .bubbleBurst
+        case "meltUp": .meltUp
+        case "flashCrash": .flashCrash
+        case "whipsaw": .whipsaw
+        case "slowBleed": .slowBleed
+        case "rollerCoaster": .rollerCoaster
+        case "blackSwan": .blackSwan
+        case "longBull": .longBull
+        case "regimeShift": .regimeShift
+        case "jumpZone": .jumpZone
+        case "perfectStorm": .perfectStormScenario
         default: .gentleBull
         }
     }
@@ -31,6 +45,11 @@ struct LevelDefinition: Identifiable, Codable, Hashable, Sendable {
         case "profitTaker": StrategyPresets.profitTaker
         case "movingAverageTrader": StrategyPresets.movingAverageTrader
         case "cautious": StrategyPresets.cautious
+        case "trailingStopTrader": StrategyPresets.trailingStopTrader
+        case "portfolioProtector": StrategyPresets.portfolioProtector
+        case "momentumRider": StrategyPresets.momentumRider
+        case "volatilityDodger": StrategyPresets.volatilityDodger
+        case "allIn": StrategyPresets.allIn
         default: StrategyPresets.buyAndHold
         }
     }

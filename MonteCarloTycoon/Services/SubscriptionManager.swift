@@ -40,6 +40,10 @@ final class SubscriptionManager: ObservableObject {
         }
     }
 
+    func restorePurchases() async {
+        await checkEntitlements()
+    }
+
     func checkEntitlements() async {
         for await result in Transaction.currentEntitlements {
             if case .verified(let transaction) = result,

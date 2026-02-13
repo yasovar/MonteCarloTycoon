@@ -8,17 +8,28 @@ struct StrategyWorkshopView: View {
     @State private var strategyName = "My Strategy"
     @State private var showingRuleEditor = false
     @State private var editingRuleIndex: Int?
+    @State private var samplePath: PricePath?
     @State private var testPath: PricePath?
     @State private var testResult: PathResult?
     @State private var isTestRunning = false
 
     private let engine = SimulationEngine()
 
+    private var isTutorial: Bool { level.isTutorial }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 20) {
+                // Tutorial banner
+                if isTutorial {
+                    tutorialBannerEditable
+                }
+
                 // Compact level context bar
                 levelContextBar
+
+                // Sample market chart
+                sampleMarketChart
 
                 // Preset quick-start
                 presetSection
@@ -31,11 +42,6 @@ struct StrategyWorkshopView: View {
                     strategySummary
                 }
 
-                // Coaching hint for chapter 1
-                if level.chapter == 1 {
-                    coachingHint
-                }
-
                 // Test your strategy
                 if !rules.isEmpty {
                     testStrategySection
@@ -43,8 +49,12 @@ struct StrategyWorkshopView: View {
 
                 Spacer(minLength: 24)
 
+                // Coaching hint — always visible at the bottom
+                coachingHint
+
                 // RUN SIMULATION button
                 Button {
+                    HapticsManager.shared.mediumImpact()
                     let strategy = buildStrategy()
                     appState.navigate(to: .simulation(level, strategy))
                 } label: {
@@ -64,8 +74,12 @@ struct StrategyWorkshopView: View {
         .navigationTitle("Strategy Workshop")
         .navigationBarTitleDisplayMode(.inline)
         .onChange(of: rules) {
-            testPath = nil
-            testResult = nil
+            if !rules.isEmpty {
+                runStrategyTest()
+            } else {
+                testPath = nil
+                testResult = nil
+            }
         }
         .sheet(isPresented: $showingRuleEditor) {
             if let index = editingRuleIndex {
@@ -75,10 +89,41 @@ struct StrategyWorkshopView: View {
                 }
             } else {
                 RuleEditorSheet { newRule in
+                    HapticsManager.shared.lightImpact()
                     rules.append(newRule)
                 }
             }
         }
+        .onAppear {
+            if isTutorial && rules.isEmpty {
+                let preset = level.presetStrategy
+                rules = preset.rules
+                strategyName = preset.name
+            }
+        }
+    }
+
+    // MARK: - Tutorial Banner
+
+    private var tutorialBannerEditable: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "graduationcap.fill")
+                .font(.callout)
+                .foregroundStyle(.white)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Tutorial Level")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                Text("We've loaded a recommended strategy. Tap any rule to edit it, or try a different preset below.")
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.85))
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.blue.gradient, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
     }
 
     // MARK: - Level Context Bar
@@ -202,37 +247,46 @@ struct StrategyWorkshopView: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(rules.indices, id: \.self) { index in
-                        Button {
-                            editingRuleIndex = index
-                            showingRuleEditor = true
-                        } label: {
-                            HStack {
-                                Text("\(index + 1)")
-                                    .font(.caption)
-                                    .fontWeight(.bold)
-                                    .foregroundStyle(.white)
-                                    .frame(width: 24, height: 24)
-                                    .background(Circle().fill(.blue))
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button {
+                                editingRuleIndex = index
+                                showingRuleEditor = true
+                            } label: {
+                                HStack {
+                                    Text("\(index + 1)")
+                                        .font(.caption)
+                                        .fontWeight(.bold)
+                                        .foregroundStyle(.white)
+                                        .frame(width: 24, height: 24)
+                                        .background(Circle().fill(.blue))
 
-                                RuleCardView(rule: rules[index])
+                                    RuleCardView(rule: rules[index])
 
-                                Spacer()
+                                    Spacer()
 
-                                Button {
-                                    let idx = index
-                                    withAnimation(.easeInOut(duration: 0.2)) {
-                                        _ = rules.remove(at: idx)
+                                    Button {
+                                        let idx = index
+                                        withAnimation(.easeInOut(duration: 0.2)) {
+                                            _ = rules.remove(at: idx)
+                                        }
+                                    } label: {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .foregroundStyle(.secondary)
                                     }
-                                } label: {
-                                    Image(systemName: "xmark.circle.fill")
-                                        .foregroundStyle(.secondary)
+                                    .buttonStyle(.plain)
                                 }
-                                .buttonStyle(.plain)
                             }
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 10)
+                            .buttonStyle(.plain)
+
+                            if let explanation = rules[index].explanation {
+                                Text(explanation)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .padding(.leading, 36)
+                            }
                         }
-                        .buttonStyle(.plain)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
 
                         if index < rules.count - 1 {
                             Divider().padding(.leading, 56)
@@ -292,14 +346,63 @@ struct StrategyWorkshopView: View {
     private var coachingHint: some View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "lightbulb.fill")
+                .font(.callout)
                 .foregroundStyle(.yellow)
-            Text(level.hint)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Tip")
+                    .font(.caption.weight(.semibold))
+                Text(level.hint)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding(14)
-        .background(Color.yellow.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.yellow.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
         .padding(.horizontal, 16)
+    }
+
+    // MARK: - Sample Market Chart
+
+    private var sampleMarketChart: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label("Market Preview", systemImage: "waveform.path")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    generateSamplePath()
+                } label: {
+                    Label("New Sample", systemImage: "arrow.clockwise")
+                        .font(.caption2)
+                }
+            }
+
+            if let path = samplePath {
+                SamplePathChart(path: path, height: 140)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 140)
+            }
+        }
+        .padding(12)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .padding(.horizontal, 16)
+        .task {
+            if samplePath == nil {
+                let paths = await engine.generatePaths(scenario: level.scenario, pathCount: 1)
+                samplePath = paths.first
+            }
+        }
+    }
+
+    private func generateSamplePath() {
+        Task {
+            let paths = await engine.generatePaths(scenario: level.scenario, pathCount: 1)
+            samplePath = paths.first
+        }
     }
 
     // MARK: - Test Strategy
@@ -359,22 +462,9 @@ struct StrategyWorkshopView: View {
                 .padding(16)
                 .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
                 .padding(.horizontal, 16)
-            } else {
-                Button {
-                    runStrategyTest()
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "flask")
-                        Text("Test on Sample Path")
-                            .font(.subheadline.weight(.medium))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 12)
-                }
-                .buttonStyle(.bordered)
-                .tint(.purple)
-                .disabled(isTestRunning)
-                .padding(.horizontal, 16)
+            } else if isTestRunning {
+                ProgressView("Testing strategy...")
+                    .padding(.vertical, 20)
             }
         }
     }

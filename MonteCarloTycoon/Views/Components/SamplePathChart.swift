@@ -50,18 +50,18 @@ struct SamplePathChart: View {
                 padding + drawHeight * (1.0 - CGFloat((value - minVal) / valRange))
             }
 
-            // Reference line at starting price
+            // Reference line at starting price (cyan dashed)
             let startY = yFor(path.startPrice)
             var dashPath = Path()
             dashPath.move(to: CGPoint(x: padding, y: startY))
             dashPath.addLine(to: CGPoint(x: size.width - padding, y: startY))
             context.stroke(
                 dashPath,
-                with: .color(.white.opacity(0.25)),
+                with: .color(.cyan.opacity(0.4)),
                 style: StrokeStyle(lineWidth: 1, dash: [4, 4])
             )
 
-            // Price line (blue)
+            // Market price line — always cyan
             var priceLine = Path()
             for (day, price) in prices.enumerated() {
                 let point = CGPoint(x: xFor(day), y: yFor(price))
@@ -71,7 +71,7 @@ struct SamplePathChart: View {
                     priceLine.addLine(to: point)
                 }
             }
-            context.stroke(priceLine, with: .color(.blue), lineWidth: 2)
+            context.stroke(priceLine, with: .color(.cyan), lineWidth: 2)
 
             // Portfolio line + trade markers (if strategy result provided)
             if let result = strategyResult {
@@ -122,14 +122,38 @@ struct SamplePathChart: View {
                 }
             }
 
-            // Y-axis label at start price
+            // Y-axis label at start price (cyan to match reference line)
             let startText = Text(String(format: "$%.0f", path.startPrice))
                 .font(.system(size: 9, design: .rounded))
-                .foregroundStyle(.white.opacity(0.5))
+                .foregroundStyle(.cyan.opacity(0.7))
             context.draw(
                 context.resolve(startText),
                 at: CGPoint(x: padding + 2, y: startY - 8),
                 anchor: .bottomLeading
+            )
+
+            // High price label
+            let highVal = prices.max()!
+            let highY = yFor(highVal)
+            let highText = Text(String(format: "$%.0f", highVal))
+                .font(.system(size: 9, design: .rounded))
+                .foregroundStyle(.cyan.opacity(0.5))
+            context.draw(
+                context.resolve(highText),
+                at: CGPoint(x: size.width - padding - 2, y: highY + 2),
+                anchor: .bottomTrailing
+            )
+
+            // Low price label
+            let lowVal = prices.min()!
+            let lowY = yFor(lowVal)
+            let lowText = Text(String(format: "$%.0f", lowVal))
+                .font(.system(size: 9, design: .rounded))
+                .foregroundStyle(.cyan.opacity(0.5))
+            context.draw(
+                context.resolve(lowText),
+                at: CGPoint(x: size.width - padding - 2, y: lowY - 2),
+                anchor: .topTrailing
             )
         }
         .frame(height: height)

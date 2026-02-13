@@ -4,6 +4,8 @@ struct OnboardingView: View {
     @EnvironmentObject private var appState: AppState
     @State private var currentStep = 0
 
+    var onComplete: (() -> Void)? = nil
+
     private let steps: [(icon: String, title: String, description: String)] = [
         ("chart.line.uptrend.xyaxis", "Monte Carlo Simulation",
          "Watch 500 possible futures unfold simultaneously. Green lines profit, red lines lose."),
@@ -48,7 +50,12 @@ struct OnboardingView: View {
                     withAnimation { currentStep += 1 }
                 } else {
                     appState.hasCompletedOnboarding = true
-                    appState.popToRoot()
+                    appState.save()
+                    if let onComplete {
+                        onComplete()
+                    } else {
+                        appState.popToRoot()
+                    }
                 }
             } label: {
                 Text(currentStep < steps.count - 1 ? "Next" : "Get Started")
